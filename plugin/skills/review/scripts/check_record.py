@@ -5,7 +5,7 @@ from pathlib import Path
 SKILLS = Path(__file__).resolve().parents[2]
 # a repo's own sections for a review skill, run before the skill's
 STEPS = Path(".claude/steps")
-# '1. **Breaks a decision.** ...' or '1. **Permission leaks** (`permissions.md`).'
+# '1. **Breaks a decision.** ...' or '1. **Unsafe writes** (`files.md`).'
 SECTION = re.compile(r"^(\d+)\. \*\*(.+?)\.?\*\*", re.MULTILINE)
 REPO_CHECKS = "The repo's own checks"
 SMALL = ("minor", "nit")

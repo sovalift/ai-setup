@@ -21,7 +21,7 @@ from noise or from a model upgrade, and the setup only ever grows.
    author makes are logged beside the agents'**, because AI review recovers
    only part of what human reviewers catch.
 4. **We decided mutation testing measures whether a test can fail**, because
-   AI writes the tests and no human reads them, so a passing suite says
+   AI may write the tests with no human reading them, so a passing suite says
    nothing on its own.
 
 ## Alternatives considered
