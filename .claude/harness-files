@@ -1,0 +1,6 @@
+# The AI harness: every tracked file under these git pathspecs, one per line.
+# plugin/skills/review/scripts/harness-hash.sh hashes them for review records;
+# plugin/hooks/lint_harness.py lints the .md files among them.
+CLAUDE.md
+plugin
+docs

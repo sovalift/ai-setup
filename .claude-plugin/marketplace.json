@@ -1,0 +1,12 @@
+{
+  "name": "sovalift",
+  "description": "The sovalift plugin for Claude Code.",
+  "owner": { "name": "sovalift" },
+  "plugins": [
+    {
+      "name": "sovalift",
+      "source": "./plugin",
+      "description": "Guard hooks, a cold code review with a record, and shared style rules for any repo."
+    }
+  ]
+}

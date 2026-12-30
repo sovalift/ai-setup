@@ -1,0 +1,9 @@
+{
+  "name": "sovalift",
+  "description": "Guard hooks, a cold code review with a record, and shared style rules for any repo.",
+  "author": {
+    "name": "Samuel Kopecký"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/sovalift/ai-setup"
+}

@@ -1,0 +1,21 @@
+name: pr-title
+
+# the PR title becomes the squash commit on main
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # no `types:`: the action's default list is the conventional-commit types,
+        # the same as the sovalift plugin's commit_msg.py
+        with:
+          subjectPattern: ^\S.*[^.]$
+          subjectPatternError: "The subject must start with a word and not end with a period."

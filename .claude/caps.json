@@ -1,0 +1,14 @@
+{
+  "_comment": "Line caps for the instruction files. First matching pattern wins. Read by plugin/hooks/caps.py only.",
+  "caps": [
+    { "pattern": "/plugin/rules/style\\.md$", "max": 40 },
+    { "pattern": "/plugin/rules/[^/]+\\.md$", "max": 120 },
+    { "pattern": "/plugin/skills/ai-setup/SKILL\\.md$", "max": 131 },
+    { "pattern": "/plugin/skills/[^/]+/SKILL\\.md$", "max": 100 },
+    { "pattern": "/plugin/skills/[^/]+/[^/]+\\.md$", "max": 80 },
+    { "pattern": "/plugin/agents/[^/]+\\.md$", "max": 80 },
+    { "pattern": "/docs/adr/[^/]+\\.md$", "max": 80 },
+    { "pattern": "/docs/[^/]+\\.md$", "max": 190 },
+    { "pattern": "/CLAUDE\\.md$", "max": 80 }
+  ]
+}

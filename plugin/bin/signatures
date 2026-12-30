@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+import argparse
+import ast
+import sys
+from pathlib import Path
+
+
+class BodiesOut(ast.NodeTransformer):
+    """Keeps classes, fields, signatures and docstrings; a function's body
+    becomes `...`, so a reader learns the interface and not the code."""
+
+    def _signature_only(
+        self, node: ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> ast.FunctionDef | ast.AsyncFunctionDef:
+        docstring = ast.get_docstring(node)
+        kept: list[ast.stmt] = [ast.Expr(ast.Constant(docstring))] if docstring else []
+        node.body = [*kept, ast.Expr(ast.Constant(...))]
+        return node
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef:
+        return self._signature_only(node)  # type: ignore[return-value]
+
+    def visit_AsyncFunctionDef(
+        self, node: ast.AsyncFunctionDef
+    ) -> ast.AsyncFunctionDef:
+        return self._signature_only(node)  # type: ignore[return-value]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="A Python file's interface with every function body left out."
+    )
+    parser.add_argument("files", nargs="+", type=Path)
+    for file in parser.parse_args().files:
+        tree = BodiesOut().visit(ast.parse(file.read_text()))
+        sys.stdout.write(f"# {file}\n{ast.unparse(tree)}\n\n")
+
+
+if __name__ == "__main__":
+    main()
