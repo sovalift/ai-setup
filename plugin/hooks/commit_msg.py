@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Denies a git commit whose message breaks the commit shape in CLAUDE.md."""
 
+from __future__ import annotations
+
 import json
 import re
 import sys
 from pathlib import Path
 
 from pending import deny
-from shell import PLACEHOLDER, commands_in, git_call, without_heredocs
+from shell import PLACEHOLDER, commands_by_folder, git_call, resolved, without_heredocs
 
 HOOK = "commit_msg.py"
 TYPES = "feat|fix|refactor|perf|test|docs|chore|ci|build|style|revert"
@@ -47,16 +49,19 @@ def text_of(kind: str, value: str, args: list[str], heredocs: list[str], cwd: st
     return source.read_text() if source.is_file() else ""
 
 
-def messages(command: str, cwd: str) -> list[str]:
+def messages(command: str, cwd: str) -> list[tuple[str, str]]:
+    """Each commit's folder and message."""
     plain, heredocs = without_heredocs(command)
     found = []
-    for words in commands_in(plain):
-        args = git_call(words)[1] if words[0] == "git" else []
+    for directory, words in commands_by_folder(plain, cwd):
+        folders, args = git_call(words) if words[0] == "git" else ([], [])
+        for folder in folders:
+            directory = resolved(directory, folder)
         if args[:1] != ["commit"]:
             continue
-        parts = [text_of(kind, value, args, heredocs, cwd) for kind, value in message_flags(args[1:])]
-        found.append("\n\n".join(part for part in parts if part))
-    return [text for text in found if text]
+        parts = [text_of(kind, value, args, heredocs, directory) for kind, value in message_flags(args[1:])]
+        found.append((directory, "\n\n".join(part for part in parts if part)))
+    return [(directory, text) for directory, text in found if text]
 
 
 def problem(text: str) -> str | None:
@@ -83,9 +88,10 @@ def main() -> None:
     if "commit" not in command:
         return
     cwd = hook.get("cwd") or "."
-    errors = [error for error in map(problem, messages(command, cwd)) if error]
-    if errors:
-        deny(HOOK, "message-shape", f"{errors[0]}.", cwd)
+    for directory, text in messages(command, cwd):
+        error = problem(text)
+        if error:
+            deny(HOOK, "message-shape", f"{error}.", directory)
 
 
 if __name__ == "__main__":

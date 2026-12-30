@@ -2,6 +2,8 @@
 """Warns, never blocks, when an edit changes an existing assert or expect line in a
 test whose source changed on the branch: the test may have been bent to the code."""
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -71,7 +73,8 @@ def main() -> None:
         return
     repo = git(str(Path(file_path).parent), "rev-parse", "--show-toplevel")
     test_file = file_path.removeprefix(repo + "/")
-    source = changed_source(repo, test_file, current + "\n" + after) if repo else None
+    # a folder above the repo named `test` makes no file in it a test
+    source = changed_source(repo, test_file, current + "\n" + after) if repo and is_test(test_file) else None
     if not source:
         return
     context = (

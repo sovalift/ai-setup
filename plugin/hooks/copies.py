@@ -26,8 +26,8 @@ def harness_markdown(untracked: bool = False) -> list[str]:
         ["git", "ls-files", "-z", "-c", *(["-o", "--exclude-standard"] if untracked else []), "--", *pathspecs],
         capture_output=True, text=True, check=True,
     ).stdout.split("\0")  # fmt: skip
-    # a file moved or deleted but not staged is still listed
-    return [path for path in tracked if path.endswith(".md") and Path(path).is_file()]
+    # a file moved or deleted but not staged is still listed; a symlink is its target's text again
+    return [path for path in tracked if path.endswith(".md") and Path(path).is_file() and not Path(path).is_symlink()]
 
 
 def paragraphs(path: str) -> list[tuple[int, str]]:

@@ -19,6 +19,12 @@ class GitSafety(HookCase):
             "sleep 1 & git add -A",
             "for f in a; do git add -A; done",
             "time git add -A",
+            "timeout 60 git add -A",
+            "timeout -k 5 1m git add -A",
+            "/usr/bin/git add -A",
+            "git stage -A",
+            "git add *",
+            "git add ..",
         ]:
             with self.subTest(command):
                 self.assertEqual(self.run_hook(HOOK, bash(command)), "block")
@@ -105,6 +111,39 @@ class GitSafety(HookCase):
                 # Act / Assert
                 self.assertEqual(self.run_hook(HOOK, bash(command)), "allow")
 
+    def test_a_commit_that_does_not_land_on_main_passes(self):
+        # Arrange
+        self.git("switch", "-q", "-c", "main")
+
+        for command in [
+            "git worktree add ../new-tree -b feat/a && cd ../new-tree && git commit -m x",
+            "git branch feat/n && git switch feat/n && git commit -m x",
+            "git branch feat/n && git checkout feat/n && git commit -m x",
+            "git checkout -qb feat/q && git commit -m x",
+            "git switch - && git commit -m x",
+            "git switch --detach && git commit -m x",
+            "cd $(mktemp -d) && git init -q && git commit -m x",
+        ]:
+            with self.subTest(command):
+                # Act / Assert
+                self.assertEqual(self.run_hook(HOOK, bash(command)), "allow")
+
+    def test_a_commit_in_a_detached_worktree_passes(self):
+        # Arrange
+        self.git("switch", "-q", "-c", "main")
+        self.git("worktree", "add", "-q", "--detach", "tree")
+
+        # Act / Assert
+        self.assertEqual(self.run_hook(HOOK, bash("cd tree && git commit -m x")), "allow")
+
+    def test_a_switch_back_to_main_is_blocked(self):
+        # Arrange
+        self.git("switch", "-q", "-c", "main")
+        self.git("switch", "-q", "feat/x")
+
+        # Act / Assert
+        self.assertEqual(self.run_hook(HOOK, bash("git switch - && git commit -m x")), "block")
+
     def test_a_switch_to_main_in_the_same_command_is_blocked(self):
         # Arrange
         self.git("branch", "main")
@@ -117,6 +156,8 @@ class GitSafety(HookCase):
     def test_a_file_checkout_moves_to_no_branch(self):
         # Arrange
         self.git("switch", "-q", "-c", "main")
+        self.write("notes.md", "a\n")
+        self.git("add", "notes.md")
 
         # Act
         outcome = self.run_hook(HOOK, bash("git checkout notes.md && git commit -m x"))
@@ -141,7 +182,9 @@ class GitSafety(HookCase):
         self.assertEqual(self.run_hook(HOOK, bash("git commit -m 'fix: x'")), "allow")
 
     def test_pr_without_a_review_record_is_blocked(self):
-        self.assertEqual(self.run_hook(HOOK, bash("gh pr create --fill")), "block")
+        for command in ["gh pr create --fill", "gh pr new --fill"]:
+            with self.subTest(command):
+                self.assertEqual(self.run_hook(HOOK, bash(command)), "block")
 
     def test_pr_with_a_review_record_passes(self):
         # Arrange

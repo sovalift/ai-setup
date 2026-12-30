@@ -41,3 +41,22 @@ class Speed(HookCase):
 
                 # Assert
                 self.assertLess(elapsed, BUDGET_MS, f"{name} took {elapsed:.0f} ms")
+
+    def test_a_long_command_is_judged_within_a_second(self):
+        # Arrange
+        commands = {
+            "an unclosed heredoc of spaces": "cat <<'EOF'\n" + " " * 50_000,
+            "a heredoc full of separators": "cat > x <<'EOF'\n" + "a/b;c/d;" * 15_000 + "\nEOF\ngit commit -m 'fix: x' # prettier",
+            "one long word": "git commit -m " + "a" * 200_000 + " # prettier",
+            "an unbalanced quote": "git commit -m 'x # prettier\n" + "it's a (b; " * 5_000,
+        }
+
+        for name, command in commands.items():
+            for hook in ["git_safety.py", "wrong_tool.py", "commit_msg.py", "test_writer_sandbox.py"]:
+                with self.subTest(hook, command=name):
+                    # Act
+                    start = time.perf_counter()
+                    self.run_hook(hook, bash(command, agent="test-writer"))
+
+                    # Assert
+                    self.assertLess(time.perf_counter() - start, 1)

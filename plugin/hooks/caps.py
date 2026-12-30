@@ -2,6 +2,8 @@
 """Line caps for the instruction files, numbers in the edited repo's .claude/caps.json. As a hook,
 denies an edit that grows a file past its cap; --check <file>... reports files on disk."""
 
+from __future__ import annotations
+
 import json
 import os
 import re

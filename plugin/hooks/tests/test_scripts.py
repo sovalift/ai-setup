@@ -99,6 +99,14 @@ class FixFate(ScriptCase):
         # Act / Assert
         self.assertIn("Fixes kept on main after 7 days: 0 (0%)", self.scores())
 
+    def test_a_repo_with_no_origin_is_judged_on_its_own_main(self):
+        # Arrange
+        with patch.dict(os.environ, LONG_AGO):
+            self.squash()
+
+        # Act / Assert
+        self.assertIn("1 (100%)", self.scores())
+
     def test_an_unmerged_fix_is_pending(self):
         # Arrange
         self.publish()

@@ -53,3 +53,31 @@ class CommentShape(HookCase):
     def test_a_component_file_is_checked(self):
         path = self.write("Button.tsx", "const a = 1\n")
         self.assertEqual(self.run_hook(HOOK, write(path, "// one\n// two\n// three\nconst a = 1\n")), "warn")
+
+    def test_a_file_marked_generated_with_a_value_is_skipped(self):
+        self.write(".gitattributes", "api/client.py linguist-generated=true\n")
+        self.assertEqual(self.run_hook(HOOK, write(self.repo / "api/client.py", '"""Module."""\n')), "allow")
+
+    def test_every_other_checked_file_type_warns(self):
+        script = "// a\n// b\n// c\n"
+        for name, text in {"x.js": script, "x.vue": "<!--\n a\n b\n-->\n", "x.css": "/*\n a\n b\n*/\n", "x.scss": script}.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_hook(HOOK, write(self.repo / name, text)), "warn")
+
+    def test_every_edit_of_a_call_counts(self):
+        # Arrange
+        path = self.write("x.py", "a = 1\nb = 1\n")
+        edits = [{"old_string": "a = 1", "new_string": "a = 2"}, {"old_string": "b = 1", "new_string": "# 1\n# 2\n# 3\nb = 1"}]
+        several = {"tool_name": "MultiEdit", "tool_input": {"file_path": str(path), "edits": edits}}
+
+        # Act / Assert
+        self.assertEqual(self.run_hook(HOOK, several), "warn")
+
+    def test_replace_all_changes_every_place(self):
+        # Arrange: one comment of two lines becomes too long only at its second place
+        path = self.write("x.py", "x = 1  # tag\n# one\n# tag\n")
+        payload = edit(path, "# tag", "# a\n# b")
+        payload["tool_input"]["replace_all"] = True
+
+        # Act / Assert
+        self.assertEqual(self.run_hook(HOOK, payload), "warn")

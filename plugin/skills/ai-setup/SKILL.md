@@ -19,6 +19,11 @@ fits any repo. A repo holds only what is its own.
 
 One home per rule. Take the first row that fits.
 
+"Plugin" below is for whoever maintains it: an installed copy is replaced at
+the next update, so never edit one. In any other repo, plugin `hooks/` means a
+hook in the repo's `.claude/settings.json`, plugin `rules/` its `CLAUDE.md` or
+`.claude/rules/`, plugin `skills/` and `agents/` its `.claude/` folders.
+
 | Kind of line                                              | Home                                             |
 | --------------------------------------------------------- | ------------------------------------------------ |
 | Check on Claude's edits, commands or instruction files    | plugin `hooks/`: one stdlib Python file per concern, opening with a docstring on what it checks, a test per check; it works in any repo |

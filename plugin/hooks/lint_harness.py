@@ -14,6 +14,8 @@ ADR_USED = re.compile(r"\[ADR-\d{4}\](?=[^(:]|$)", re.M)
 ADR_DEFINED = re.compile(r"^(\[ADR-\d{4}\]): (.*)$")
 # a backticked path under a top-level folder the repo has
 ARCHITECTURE_PATH = re.compile(r"`([\w.-]+/[^` ]+)`")
+# pages about the ADRs, not ADRs
+ADR_FOLDER_PAGES = {"readme.md", "index.md", "template.md"}
 ADR_NAME = re.compile(r"^\d{4}-[a-z0-9-]+\.md$")
 ADR_STATUS = re.compile(r"^(Accepted|Superseded by \[ADR-\d{4}\]\([^)]+\.md\))$")
 ADR_SECTIONS = ["Status", "Context", "Decision", "Alternatives considered", "Consequences"]
@@ -114,7 +116,7 @@ def lint(files: list[str]) -> int:
         lint_links(file, text, report)
         if re.match(r"^docs/architecture/.*\.md$", file):
             lint_architecture(file, lines, report)
-        if re.match(r"^docs/adr/(?:[^/]+/)?[^/]+\.md$", file):
+        if re.match(r"^docs/adr/(?:[^/]+/)?[^/]+\.md$", file) and Path(file).name.lower() not in ADR_FOLDER_PAGES:
             lint_adr(file, lines, report)
     return report.status
 

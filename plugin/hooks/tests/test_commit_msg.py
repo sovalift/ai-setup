@@ -62,3 +62,19 @@ class CommitMessage(HookCase):
         for command in ['git commit -m "$(cat m.txt)"', 'git commit -m "$MSG"']:
             with self.subTest(command):
                 self.assertEqual(self.run_hook(HOOK, bash(command)), "allow")
+
+    def test_a_commit_in_another_repo_follows_that_repos_switches(self):
+        # Arrange
+        other = self.repo / "other"
+        other.mkdir()
+        self.git("init", "-q", cwd=other)
+        self.write("other/.claude/hooks-off", "message-shape\n")
+
+        for command, expected in {
+            f"cd {other} && git commit -m 'add retry'": "allow",
+            f"git -C {other} commit -m 'add retry'": "allow",
+            "git commit -m 'add retry'": "deny",
+        }.items():
+            with self.subTest(command):
+                # Act / Assert
+                self.assertEqual(self.run_hook(HOOK, bash(command)), expected)

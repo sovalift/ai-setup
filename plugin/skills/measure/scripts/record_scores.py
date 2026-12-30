@@ -10,12 +10,13 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "hooks"))
-from pending import default_branch  # noqa: E402
+from pending import default_branch, git  # noqa: E402
 
 RECORDS = Path(".claude/reviews")
 SURVIVAL_DAYS = 7
-# the author judges a fix by merging it, so fates are read on main
-MAIN = f"origin/{default_branch('.')}"
+# the author judges a fix by merging it, so fates are read on main; a repo with no origin has only its own
+BRANCH = default_branch(".")
+MAIN = f"origin/{BRANCH}" if git(".", "rev-parse", "--verify", "--quiet", f"origin/{BRANCH}") else BRANCH
 MEANINGFUL_LINE = 10
 # two reviewers this close in one file name the same problem
 NEAR_LINES = 3
@@ -258,7 +259,8 @@ class Fate:
         """Main SURVIVAL_DAYS after the fix landed, or None while too young. A
         fix merged later is read on main as it is now."""
         landed_at = Git.run("show", "-s", "--format=%cI", fix).strip()
-        deadline = datetime.fromisoformat(landed_at) + timedelta(days=SURVIVAL_DAYS)
+        # Python 3.10 reads no `Z`
+        deadline = datetime.fromisoformat(landed_at.replace("Z", "+00:00")) + timedelta(days=SURVIVAL_DAYS)
         if deadline > datetime.now(timezone.utc):
             return None
         revision = Git.run("rev-list", "-1", f"--before={deadline.isoformat()}", MAIN)

@@ -80,10 +80,47 @@ class TestWriterSandbox(HookCase):
             "git show HEAD:src/p.py",
             "python -c \"print(open('src/p.py').read())\"",
             "python - <<'EOF'\nprint(open('src/p.py').read())\nEOF",
-            "wc -l < src/p.py",
+            "cat < src/p.py",
         ]:
             with self.subTest(command):
                 self.assertEqual(self.run_hook(HOOK, bash(command, agent=WRITER)), "block")
+
+    def test_a_search_or_diff_that_prints_source_is_blocked(self):
+        # Arrange
+        self.write("src/shop/x.py", "a = 1\n")
+
+        for command in [
+            "grep -rn return src/", "grep -rn a", "rg a", "rg a src", "git grep a", "grep -rn a --include=*.py src",
+            "git show HEAD", "git diff main...HEAD", "git log -p", "cat src/shop/*", "find src -name '*.py' -exec cat {} +",
+        ]:  # fmt: skip
+            with self.subTest(command):
+                # Act / Assert
+                self.assertEqual(self.run_hook(HOOK, bash(command, agent=WRITER)), "block")
+
+    def test_a_search_or_diff_that_prints_no_source_passes(self):
+        # Arrange
+        self.write("src/shop/x.py", "a = 1\n")
+        self.write("tests/test_x.py", "a = 1\n")
+
+        for command in [
+            "find . -name '*.py'", "grep -rl a --include='*.py' src", "grep -rn a tests", "rg -l a", "git grep -l a", "wc -l src/shop/x.py",
+            "git diff --stat", "git show --name-only HEAD", "git log --oneline", "git diff -- tests", "git show HEAD:tests/test_x.py",
+            "ls src | grep x", "grep -rn a --include=*.md .", "cat tests/*",
+        ]:  # fmt: skip
+            with self.subTest(command):
+                # Act / Assert
+                self.assertEqual(self.run_hook(HOOK, bash(command, agent=WRITER)), "allow")
+
+    def test_a_folder_above_the_repo_named_test_hides_no_source(self):
+        # Arrange
+        below = self.repo / "test/app"
+        below.mkdir(parents=True)
+        self.git("init", "-q", cwd=below)
+        source = self.write("test/app/src/x.py", "a = 1\n")
+
+        # Act / Assert
+        self.assertEqual(self.run_hook(HOOK, read(str(source))), "block")
+        self.assertEqual(self.run_hook(HOOK, {**edit(source, "a", "b"), "agent_type": WRITER}), "block")
 
     def test_a_root_conftest_is_a_test_file(self):
         payload = {**edit("/r/conftest.py", "a", "b"), "agent_type": WRITER}
