@@ -21,7 +21,7 @@ def rewrites_instructions(words: list[str]) -> bool:
     is_prettier = bool(words) and PurePosixPath(words[0]).name.split("@")[0] == "prettier"
     # a run that only checks changes nothing
     writes = "-w" in words or "--write" in words
-    return is_prettier and writes and any(INSTRUCTIONS.search(word) for word in words[1:])
+    return is_prettier and writes and any(INSTRUCTIONS.search(word) for word in words[1:] if not word.startswith("!"))
 
 
 def main() -> None:

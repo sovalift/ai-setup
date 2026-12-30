@@ -105,7 +105,7 @@ class FixFate(ScriptCase):
             self.squash()
 
         # Act / Assert
-        self.assertIn("1 (100%)", self.scores())
+        self.assertIn("Fixes kept on main after 7 days: 1 (100%)", self.scores())
 
     def test_an_unmerged_fix_is_pending(self):
         # Arrange

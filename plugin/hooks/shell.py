@@ -35,6 +35,12 @@ TIMEOUT_ARGUMENT = re.compile(r"^(?:-\S+|\d[\d.]*[smhd]?)$")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 
 
+class Command(list):
+    """A command's words; `reads_pipe` when the command before it pipes into it."""
+
+    reads_pipe = False
+
+
 def without_heredocs(command: str) -> tuple[str, list[str]]:
     bodies: list[str] = []
 
@@ -64,21 +70,30 @@ def without_prefixes(words: list[str]) -> list[str]:
     return words
 
 
-def commands_in(command: str) -> list[list[str]]:
+def commands_in(command: str) -> list[Command]:
     """Each command's words, in order. A subshell's edges are entries of their
     own, `["("]` and `[")"]`, so a caller can end its `cd` with it."""
-    found: list[list[str]] = []
+    found: list[Command] = []
     words: list[str] = []
+    reads_pipe = False
+
+    def close() -> None:
+        command = Command(without_prefixes(words))
+        command.reads_pipe = reads_pipe
+        if command:
+            found.append(command)
+
     for token in TOKEN.finditer(command):
         if token.lastgroup == "word":
             words.append(unquoted(token.group()))
         elif token.lastgroup in ("end", "subshell"):
-            found.append(without_prefixes(words))
+            close()
             words = []
+            reads_pipe = token.group() == "|"
             if token.lastgroup == "subshell":
-                found.append([token.group()])
-    found.append(without_prefixes(words))
-    return [words for words in found if words]
+                found.append(Command([token.group()]))
+    close()
+    return found
 
 
 def git_call(words: list[str]) -> tuple[list[str], list[str]]:
@@ -92,13 +107,24 @@ def git_call(words: list[str]) -> tuple[list[str], list[str]]:
 
 
 def resolved(directory: str, path: str) -> str:
+    # only the shell knows where `$DIR` or `$(...)` points; the folder it starts from is the best guess
+    if "$" in path or "`" in path:
+        return directory
     return str((Path(directory) / os.path.expanduser(path)).resolve())
 
 
-def commands_by_folder(command: str, start: str) -> list[tuple[str, list[str]]]:
+def git_in(directory: str, words: list[str]) -> tuple[str, list[str]]:
+    """The folder a git command acts on, and its words from the subcommand on."""
+    folders, args = git_call(words)
+    for folder in folders:
+        directory = resolved(directory, folder)
+    return directory, args
+
+
+def commands_by_folder(command: str, start: str) -> list[tuple[str, Command]]:
     """Each command with the folder it runs in; a subshell's `cd` ends with it."""
-    found: list[tuple[str, list[str]]] = []
-    directory = start
+    found: list[tuple[str, Command]] = []
+    directory = previous = start
     outer: list[str] = []
     for words in commands_in(command):
         if words == ["("]:
@@ -106,7 +132,8 @@ def commands_by_folder(command: str, start: str) -> list[tuple[str, list[str]]]:
         elif words == [")"]:
             directory = outer.pop() if outer else directory
         elif words[0] == "cd":
-            directory = resolved(directory, words[1] if len(words) > 1 else "~")
+            target = words[1] if len(words) > 1 else "~"
+            directory, previous = previous if target == "-" else resolved(directory, target), directory
         else:
             found.append((directory, words))
     return found

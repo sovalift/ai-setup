@@ -60,3 +60,16 @@ class Speed(HookCase):
 
                     # Assert
                     self.assertLess(time.perf_counter() - start, 1)
+
+    def test_a_search_of_a_big_repo_is_judged_within_half_a_second(self):
+        # Arrange
+        for number in range(1500):
+            self.write(f"src/m{number}.py", "")
+        given = {"pattern": "x", "path": str(self.repo), "output_mode": "content", "glob": "*.md"}
+
+        # Act
+        start = time.perf_counter()
+        self.run_hook("test_writer_sandbox.py", {"tool_name": "Grep", "tool_input": given, "agent_type": "test-writer"})
+
+        # Assert
+        self.assertLess(time.perf_counter() - start, 0.5)

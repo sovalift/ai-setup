@@ -36,8 +36,7 @@ this file never restates it.
    - it applies to a kind of code. A lesson about one place (one file, one
      function, one call) is a comment at that place.
    "None" is the normal result.
-2. **Home.** The first row of the `ai-setup` skill's table that fits, in this
-   repo: an installed plugin is never edited. A bug becomes a regression
+2. **Home.** The first row of the `ai-setup` skill's table that fits. A bug becomes a regression
    test in this branch, not a rule. A rule cited in two or more records
    becomes a hook when a script can check it.
 3. **ADR.** A decision with rejected options: say so and stop. The `ai-setup`

@@ -75,7 +75,7 @@ class CommentShape(HookCase):
 
     def test_replace_all_changes_every_place(self):
         # Arrange: one comment of two lines becomes too long only at its second place
-        path = self.write("x.py", "x = 1  # tag\n# one\n# tag\n")
+        path = self.write("x.py", "x = 1  # tag\ny = 1\n# one\n# tag\n")
         payload = edit(path, "# tag", "# a\n# b")
         payload["tool_input"]["replace_all"] = True
 

@@ -78,3 +78,8 @@ class CommitMessage(HookCase):
             with self.subTest(command):
                 # Act / Assert
                 self.assertEqual(self.run_hook(HOOK, bash(command)), expected)
+
+    def test_a_message_file_is_read_behind_a_folder_only_the_shell_knows(self):
+        self.write("message.txt", "add retry\n")
+        command = 'cd "$(git rev-parse --show-toplevel)" && git commit -F message.txt'
+        self.assertEqual(self.run_hook(HOOK, bash(command)), "deny")

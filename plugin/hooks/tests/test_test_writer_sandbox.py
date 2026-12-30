@@ -92,6 +92,8 @@ class TestWriterSandbox(HookCase):
         for command in [
             "grep -rn return src/", "grep -rn a", "rg a", "rg a src", "git grep a", "grep -rn a --include=*.py src",
             "git show HEAD", "git diff main...HEAD", "git log -p", "cat src/shop/*", "find src -name '*.py' -exec cat {} +",
+            "find src -name '*.py' | xargs cat", "find src | xargs -n 1 grep a", "echo \"$(cat src/shop/x.py)\"", "echo \"$(<src/shop/x.py)\"",
+            "git diff src", "git blame src/shop/x.py", "rg a -g '*.py'", "grep a src/shop/*",
         ]:  # fmt: skip
             with self.subTest(command):
                 # Act / Assert
@@ -106,10 +108,19 @@ class TestWriterSandbox(HookCase):
             "find . -name '*.py'", "grep -rl a --include='*.py' src", "grep -rn a tests", "rg -l a", "git grep -l a", "wc -l src/shop/x.py",
             "git diff --stat", "git show --name-only HEAD", "git log --oneline", "git diff -- tests", "git show HEAD:tests/test_x.py",
             "ls src | grep x", "grep -rn a --include=*.md .", "cat tests/*",
+            "git diff tests/test_x.py", "git diff HEAD tests", "pytest -q | rg FAILED", "signatures src/shop/x.py | rg 'def f'",
+            "rg -g '*.md' a", "grep -rn a --include '*.md' .", "rg -t go a", "find tests -name '*.py' | xargs cat", "find src | xargs wc -l",
+            "find src -name '*.py' -exec grep -l a {} +", "echo \"$(signatures src/shop/x.py)\"", "git checkout $(git merge-base main HEAD) -- src/shop/x.py",
         ]:  # fmt: skip
             with self.subTest(command):
                 # Act / Assert
                 self.assertEqual(self.run_hook(HOOK, bash(command, agent=WRITER)), "allow")
+
+    def test_writing_source_from_the_shell_is_blocked(self):
+        for command in ["echo 'x = 1' > src/a.py", "printf x >> src/a.py", "signatures src/b.py >src/a.py"]:
+            with self.subTest(command):
+                self.assertEqual(self.run_hook(HOOK, bash(command, agent=WRITER)), "block")
+        self.assertEqual(self.run_hook(HOOK, bash("echo 'x = 1' > tests/test_a.py", agent=WRITER)), "allow")
 
     def test_a_folder_above_the_repo_named_test_hides_no_source(self):
         # Arrange

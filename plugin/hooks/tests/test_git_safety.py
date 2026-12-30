@@ -128,6 +128,33 @@ class GitSafety(HookCase):
                 # Act / Assert
                 self.assertEqual(self.run_hook(HOOK, bash(command)), "allow")
 
+    def test_a_folder_only_the_shell_knows_is_judged_by_where_it_starts(self):
+        # Arrange
+        self.git("switch", "-q", "-c", "main")
+        (self.repo / "docs").mkdir()
+
+        for command in [
+            'cd "$(git rev-parse --show-toplevel)" && git commit -m x',
+            'cd "$CLAUDE_PROJECT_DIR" && git commit -m x',
+            'git -C "$REPO" commit -m x',
+            "cd docs && cd - && git commit -m x",
+            "git checkout HEAD; git commit -m x",
+        ]:
+            with self.subTest(command):
+                # Act / Assert
+                self.assertEqual(self.run_hook(HOOK, bash(command)), "block")
+
+    def test_a_switch_back_after_one_in_the_same_command_is_followed(self):
+        # Arrange: git's own `-` is main until the command has run
+        self.git("switch", "-q", "-c", "main")
+        self.git("switch", "-q", "feat/x")
+
+        # Act
+        outcome = self.run_hook(HOOK, bash("git switch main && git pull && git switch - && git commit -m x"))
+
+        # Assert
+        self.assertEqual(outcome, "allow")
+
     def test_a_commit_in_a_detached_worktree_passes(self):
         # Arrange
         self.git("switch", "-q", "-c", "main")

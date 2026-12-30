@@ -13,7 +13,7 @@ from pathlib import Path
 
 import edited
 from layout import CODE, SCRIPT, is_test
-from pending import branch_base, git, warn
+from pending import branch_base, git, in_repo, warn
 
 HOOK = "test_drift.py"
 ASSERT_LINE = re.compile(r"^\s*(?:await\s+)?(?:assert\b|expect\b|self\.assert\w+\()")
@@ -72,8 +72,7 @@ def main() -> None:
     if not changed_asserts(current, after):
         return
     repo = git(str(Path(file_path).parent), "rev-parse", "--show-toplevel")
-    test_file = file_path.removeprefix(repo + "/")
-    # a folder above the repo named `test` makes no file in it a test
+    test_file = in_repo(file_path)
     source = changed_source(repo, test_file, current + "\n" + after) if repo and is_test(test_file) else None
     if not source:
         return

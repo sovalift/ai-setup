@@ -36,6 +36,15 @@ def folder_of(path: str) -> str:
     return path
 
 
+def in_repo(path: str) -> str:
+    """The path from its repo's root: a folder above the repo named `test` makes no file a test."""
+    if not os.path.isabs(path):
+        return path
+    root = git(folder_of(path), "rev-parse", "--show-toplevel")
+    inside = os.path.relpath(os.path.realpath(path), os.path.realpath(root)) if root else ".."
+    return path if inside.startswith("..") else inside
+
+
 def is_off(check: str, path: str) -> bool:
     """A repo turns a check off by naming it in `.claude/hooks-off`, one a line."""
     listed = os.path.join(git(folder_of(path), "rev-parse", "--show-toplevel"), ".claude/hooks-off")
