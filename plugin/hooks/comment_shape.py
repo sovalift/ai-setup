@@ -103,7 +103,7 @@ def is_generated(file_path: str) -> bool:
     directory = str(Path(file_path).parent)
     while not Path(directory).is_dir():
         directory = str(Path(directory).parent)
-    return git(directory, "check-attr", "linguist-generated", "--", file_path).endswith(": set")
+    return git(directory, "check-attr", "linguist-generated", "--", file_path).endswith((": set", ": true"))
 
 
 def main() -> None:

@@ -2,6 +2,8 @@
 """Blocks git moves that skip a safeguard: staging everything, committing on
 the default branch, opening a PR the branch's review record does not cover."""
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -9,10 +11,10 @@ import sys
 from pathlib import Path
 
 from pending import block, default_branch, git
-from shell import commands_in, git_call, without_heredocs
+from shell import commands_by_folder, git_in, without_heredocs
 
 HOOK = "git_safety.py"
-EVERYTHING = re.compile(r"(?:^|\s)(?:-[a-zA-Z]*A[a-zA-Z]*|--all|\.|\./|--\s+\.|:/)(?:\s|$)")
+EVERYTHING = re.compile(r"(?:^|\s)(?:-[a-zA-Z]*A[a-zA-Z]*|--all|\.\.?/?|(?:\./)?\*|:/)(?:\s|$)")
 CREATES_BRANCH = {"-c", "-C", "--create", "--force-create", "-b", "-B", "--orphan"}
 
 
@@ -33,10 +35,6 @@ def flag_value(words: list[str], *names: str) -> str | None:
             if name.startswith("--") and word.startswith(f"{name}="):
                 return word.split("=", 1)[1]
     return None
-
-
-def resolved(directory: str, path: str) -> str:
-    return str((Path(directory) / os.path.expanduser(path)).resolve())
 
 
 def main_checkout(directory: str) -> Path:
@@ -64,35 +62,67 @@ def repo_checkout(directory: str, repo: str) -> str | None:
 
 def check_add(directory: str, paths: list[str]) -> None:
     if EVERYTHING.search(" " + " ".join(paths) + " "):
-        block(HOOK, "add-all", "stage explicit paths, never 'git add -A', '--all', '.' or ':/'", directory)
+        block(HOOK, "add-all", "stage explicit paths, never 'git add -A', '--all', '.', '*' or ':/'", directory)
 
 
 def top_level(directory: str) -> str:
     return git(directory, "rev-parse", "--show-toplevel") or directory
 
 
-def branch_after(directory: str, args: list[str]) -> str | None:
-    """The branch `git switch` or `git checkout` leaves the checkout on; None
-    when it moves to no branch, as a file checkout does."""
-    created = flag_value(args, *CREATES_BRANCH)
+class Switches:
+    """The branch each checkout is on, and was on before, once the command's own
+    switches have run: the hook runs before any of them."""
+
+    def __init__(self) -> None:
+        self.now: dict[str, str] = {}
+        self.before: dict[str, str] = {}
+
+    def branch(self, directory: str) -> str:
+        return self.now.get(top_level(directory)) or branch_of(directory)
+
+    def move(self, directory: str, branch: str) -> None:
+        checkout = top_level(directory)
+        self.before[checkout] = self.branch(directory)
+        self.now[checkout] = branch
+
+    def previous(self, directory: str) -> str:
+        return self.before.get(top_level(directory)) or git(directory, "rev-parse", "--abbrev-ref", "@{-1}")
+
+
+def created_branch(args: list[str]) -> str | None:
+    # `-qb name`: the flag that takes the name is the last of joined letters
+    joined = (args[index + 1] for index, word in enumerate(args[:-1]) if re.fullmatch(r"-[a-zA-Z]+[cCbB]", word))
+    return flag_value(args, *CREATES_BRANCH) or next(joined, None)
+
+
+def branch_after(directory: str, args: list[str], switches: Switches) -> str | None:
+    """Where `git switch` or `git checkout` leaves the checkout; None when it
+    moves to no branch, as a file checkout does."""
+    created = created_branch(args)
     if created:
         return created
-    names = [word for word in args[1:] if not word.startswith("-")]
-    if len(names) != 1 or "--" in args:
+    if "--detach" in args or "-d" in args:
+        return "HEAD"
+    names = [word for word in args[1:] if word == "-" or not word.startswith("-")]
+    if len(names) != 1 or "--" in args or names[0] in ("HEAD", "@"):
         return None
-    return names[0] if git(directory, "branch", "--list", names[0]) else None
+    if names[0] == "-":
+        return switches.previous(directory)
+    is_file = args[0] == "checkout" and not git(directory, "branch", "--list", names[0]) and git(directory, "ls-files", names[0])
+    # a name git does not know yet may be a branch the same command creates
+    return None if is_file else names[0]
 
 
-def check_commit(directory: str, switched_to: str | None) -> None:
-    checkout = checkout_of(directory)
-    branch = switched_to or branch_of(checkout)
+def check_commit(directory: str, switches: Switches) -> None:
+    # no branch: detached, or a folder the same command creates; neither is the default branch
+    branch = switches.branch(directory)
     # a repo's first commit has no branch to come from
-    has_commits = git(checkout, "rev-parse", "--verify", "--quiet", "HEAD")
-    if has_commits and branch == default_branch(checkout):
+    has_commits = git(directory, "rev-parse", "--verify", "--quiet", "HEAD")
+    if has_commits and branch == default_branch(directory):
         block(HOOK, "commit-on-main", f"never commit to {branch}; create a branch first", directory)
 
 
-def check_pr_has_record(directory: str, words: list[str], switched: dict[str, str]) -> None:
+def check_pr_has_record(directory: str, words: list[str], switches: Switches) -> None:
     repo = flag_value(words, "-R", "--repo")
     if repo:
         target = repo_checkout(directory, repo)
@@ -100,7 +130,7 @@ def check_pr_has_record(directory: str, words: list[str], switched: dict[str, st
             block(HOOK, "pr-without-review", f"no checkout of {repo} beside this one; open the PR from inside it", directory)
         directory = target or directory
     directory = checkout_of(directory)
-    head = flag_value(words, "-H", "--head") or switched.get(top_level(directory)) or branch_of(directory)
+    head = flag_value(words, "-H", "--head") or switches.branch(directory)
     # a fork's head is `owner:branch`
     branch = head.split(":")[-1].replace("/", "-")
     # anchored on the timestamp, so `login` never takes `feat-login`'s record
@@ -109,42 +139,32 @@ def check_pr_has_record(directory: str, words: list[str], switched: dict[str, st
         block(HOOK, "pr-without-review", f"run /sovalift:review before opening a PR; no record for {branch}", directory)
 
 
-def check_git(directory: str, words: list[str], switched: dict[str, str]) -> None:
-    folders, args = git_call(words)
-    for folder in folders:
-        directory = resolved(directory, folder)
+def check_git(directory: str, words: list[str], switches: Switches) -> None:
+    directory, args = git_in(directory, words)
     subcommand = args[0] if args else ""
-    if subcommand == "add":
+    if subcommand in ("add", "stage"):
         check_add(directory, args[1:])
     elif subcommand == "commit":
-        check_commit(directory, switched.get(top_level(directory)))
+        check_commit(directory, switches)
     elif subcommand in ("switch", "checkout"):
-        branch = branch_after(directory, args)
+        branch = branch_after(directory, args, switches)
         if branch:
-            switched[top_level(directory)] = branch
+            switches.move(directory, branch)
+    elif subcommand == "init":
+        # what follows is a new repo's first commit
+        switches.move(directory, "HEAD")
 
 
 def main() -> None:
     command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
     if "git" not in command and "gh" not in command:
         return
-    # each command is judged in the checkout it acts on, never by whatever
-    # branch the session's own checkout is on; a subshell's cd ends with it
-    directory = "."
-    outer: list[str] = []
-    # the hook runs before the command: a branch it switches to is not checked out yet
-    switched: dict[str, str] = {}
-    for words in commands_in(without_heredocs(command)[0]):
-        if words == ["("]:
-            outer.append(directory)
-        elif words == [")"] and outer:
-            directory = outer.pop()
-        elif words[0] == "cd":
-            directory = resolved(directory, words[1] if len(words) > 1 else "~")
-        elif words[0] == "git":
-            check_git(directory, words, switched)
-        elif words[:3] == ["gh", "pr", "create"]:
-            check_pr_has_record(directory, words, switched)
+    switches = Switches()
+    for directory, words in commands_by_folder(without_heredocs(command)[0], "."):
+        if words[0] == "git":
+            check_git(directory, words, switches)
+        elif words[:2] == ["gh", "pr"] and words[2:3] in (["create"], ["new"]):
+            check_pr_has_record(directory, words, switches)
 
 
 if __name__ == "__main__":

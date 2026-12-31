@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Code is written by Claude and reviewed by one person, its author. A session
+Code may be written by Claude and reviewed by only one person. A session
 that wrote a change has talked itself into its assumptions: asked to review
 it, it finds what it meant, not what it wrote. Asked to test it, it puts its
 misreading of the plan into both the code and the assert, and the test

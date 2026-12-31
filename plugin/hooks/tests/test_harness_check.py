@@ -82,3 +82,34 @@ class HarnessCheck(HookCase):
     def test_a_harness_list_with_only_comments_lints_nothing(self):
         self.write(".claude/harness-files", "# nothing yet\n")
         self.assertEqual(self.written("notes/x.md", "# X\n\nSee [ADR-0009].\n"), "allow")
+
+    def test_what_the_schema_rejects_is_reported(self):
+        # Arrange: a uvx whose validator finds one error
+        errors = '{"status": "fail", "errors": [{"path": "$", "message": "date is required"}]}'
+        uvx = self.write("bin/uvx", f"#!/bin/sh\necho '{errors}'\nexit 1\n")
+        uvx.chmod(0o755)
+
+        # Act
+        with patch.dict(os.environ, {"PATH": f"{uvx.parent}:{os.environ['PATH']}"}):
+            outcome = self.written(RECORD, self.example_record())
+
+        # Assert
+        self.assertEqual(outcome, "block")
+
+    def test_a_finding_under_an_unknown_section_or_applied_with_no_reason_is_reported(self):
+        for change in [{"section": "9. Elsewhere"}, {"severity": "minor"}]:
+            with self.subTest(change):
+                record = json.loads(self.example_record())
+                record["findings"][0] |= change
+                self.assertEqual(self.written(RECORD, json.dumps(record)), "block")
+
+    def test_a_repos_own_review_sections_come_first(self):
+        # Arrange
+        self.write(".claude/steps/review-rules.md", "1. **Migrations.** Each can be undone.\n")
+        record = json.loads(self.example_record()) | {"findings": []}
+        own = ["1. Migrations: nothing", "2. Instruction files: nothing", "3. Every other rules file: nothing"]
+
+        for lines, expected in [(own, "allow"), (["1. The repo's own checks: nothing", *own[1:]], "block")]:
+            with self.subTest(lines[0]):
+                # Act / Assert
+                self.assertEqual(self.written(RECORD, json.dumps(record | {"checked": {"review-rules": lines}})), expected)

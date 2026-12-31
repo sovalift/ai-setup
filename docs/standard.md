@@ -115,7 +115,8 @@ Which kind of line goes to which home is the table in the `ai-setup` skill.
   or docstring, it warns Claude and lets the edit through.
 - A check compares the file before and after the edit, so a file that already
   breaks a rule can still be edited; only a new break, or an old one made
-  worse, counts.
+  worse, counts. `harness_check.py` is the exception: it reports every break
+  in the file.
 
 ## Review
 

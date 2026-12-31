@@ -142,3 +142,16 @@ class TestDrift(HookCase):
 
         # Act / Assert
         self.assertEqual(self.run_hook(HOOK, edit(self.test, "== 100", "== 200")), "warn")
+
+    def test_a_folder_above_the_repo_named_test_makes_no_source_a_test(self):
+        # Arrange: source that asserts, in a repo below `test/`
+        below = self.repo / "test/app"
+        below.mkdir(parents=True)
+        self.git("init", "-q", "-b", "main", cwd=below)
+        source = self.write("test/app/src/pricing.py", "assert 1\n")
+        self.git("add", ".", cwd=below)
+        self.git("commit", "-q", "-m", "x", cwd=below)
+        source.write_text("assert 1\nx = 1\n")
+
+        # Act / Assert
+        self.assertEqual(self.run_hook(HOOK, edit(source, "assert 1", "assert 2")), "allow")

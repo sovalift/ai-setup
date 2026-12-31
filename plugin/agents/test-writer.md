@@ -45,7 +45,7 @@ around the code proves only that the code does what it does.
   it: `tests/`, `spec/`, `test_*.py`, `*_test.go`, `*.spec.ts`,
   `*Test.java`. Tests that live inside a source file, as Rust unit tests
   do, go in a `tests/` file, or in the report when they cannot. Read Python source only through
-  `signatures`; `test_writer_sandbox.py` blocks the rest.
+  `signatures`; `test_writer_sandbox.py` blocks the usual ways round it.
   Code that seems wrong is a report line, never an edit.
 - Never open a function body under test: not with Read, `cat`, `sed` or a
   grep that prints it. A signature you cannot get without the body: ask in

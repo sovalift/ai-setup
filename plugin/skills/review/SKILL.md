@@ -46,7 +46,7 @@ counts, and what is applied, is decided here.
    `minor: why` or `nit: why`. These calls are the session's; the reviewer
    only rates. Applying a minor or nit needs its one-line reason, as does
    skipping a critical or major. Applied fixes go in one commit,
-   `fix: review round <n> on <branch>`; the user reverts what is wrong. A
+   `fix: review round <n>`; the user reverts what is wrong. A
    round that changed code reruns the checks for what it touched first.
 3. Report in the shape below: the fixed findings, worst first, plus every
    critical or major skipped. Minor and nit skips are a count; the record
@@ -60,7 +60,7 @@ counts, and what is applied, is decided here.
 5. Write the record, then run `/sovalift:learn` with no argument, in
    the same turn.
 6. Run `python3 ${CLAUDE_SKILL_DIR}/scripts/fold_pending.py <record>`, then commit the
-   record alone: `chore: review record for <branch>`.
+   record alone: `chore: review record`.
 
 An inline review takes the same steps, with `"reviewers": ["inline"]`. A run
 with no findings skips steps 2 and 3 and still writes a record.

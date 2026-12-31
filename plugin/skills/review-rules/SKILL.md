@@ -23,7 +23,8 @@ finding a breach. Each section is one `checked` line.
 
 1. **The repo's own checks**, from its `.claude/steps/review-rules.md`, in
    its order and under its section names, numbered from 1; the two below
-   follow, numbered after them. No steps file: this section stays, "nothing".
+   follow, numbered after them. The file numbers its sections
+   `1. **Title.** what to check`; a section in any other shape is not counted. No steps file: this section stays, "nothing".
 2. **Instruction files** (the `ai-setup` skill). Only when the diff touches
    a file under its `paths:` or one `.claude/harness-files` names. For every added sentence, grep its key phrase
    across those files: a second home is a finding. Grep the added lines for

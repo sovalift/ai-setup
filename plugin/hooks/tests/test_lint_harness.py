@@ -83,3 +83,19 @@ class LintHarness(HookCase):
         # Assert
         self.assertNotIn("0001-a.md", done.stdout)
         self.assertIn("docs/adr/0002-b.md:11: copies: also at docs/adr/0003-c.md", done.stdout)
+
+    def test_pages_about_the_adrs_are_no_adrs(self):
+        for name in ["README.md", "index.md", "template.md"]:
+            with self.subTest(name):
+                self.write(f"docs/adr/{name}", "# Decisions\n")
+                self.assertEqual(self.lint(f"docs/adr/{name}").stdout, "")
+
+    def test_a_symlink_to_an_instruction_file_is_no_copy(self):
+        # Arrange
+        self.write(".claude/harness-files", "CLAUDE.md\nAGENTS.md\n")
+        self.write("CLAUDE.md", "Every change to the public interface is written down before the next release goes out.\n")
+        (self.repo / "AGENTS.md").symlink_to("CLAUDE.md")
+        self.git("add", "CLAUDE.md", "AGENTS.md")
+
+        # Act / Assert
+        self.assertEqual(self.lint("CLAUDE.md").stdout, "")

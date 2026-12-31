@@ -1,0 +1,351 @@
+{
+ "date": "2026-12-30",
+ "branch": "docs/neutral-wording",
+ "base": "0f3a5f82",
+ "head": "ade57c0a",
+ "harness": "3ff0c44ac12d",
+ "model": "claude-opus-5-6",
+ "changed_lines": 561,
+ "tests_by": "session",
+ "reviewers": [
+  "review-rules",
+  "review-adr",
+  "review-general",
+  "review-quality",
+  "review-break-it",
+  "review-tests"
+ ],
+ "checked": {
+  "review-rules": [
+   "1. The repo's own checks: nothing; no .claude/steps/review-rules.md in the repo",
+   "2. Instruction files: one finding; grepped the key phrases of the added sentences in ai-setup, learn, review, review-rules, test-writer and standard.md across CLAUDE.md, plugin and docs, grepped added lines for because|so that|since, compared line counts with caps.json",
+   "3. Every other rules file: nothing; the repo has no .claude/rules/, read the diff against CLAUDE.md (no repo paths, stack or domain in plugin/, stdlib imports only, commit subjects in shape)"
+  ],
+  "review-adr": [
+   "1. Breaks a decision: one finding; read ADR-0001 to 0004 against every touched hook, skill, agent and doc, ran the old and new sandbox hook on six commands in a scratch repo",
+   "2. Takes a rejected road: nothing; compared the diff with every Alternatives considered entry in the four ADRs",
+   "3. Makes an ADR false: two findings; no docs/architecture/ in this repo",
+   "4. A decision with no ADR: nothing; no new library, process, package or codebase-wide convention, the new shell.py helpers are shared code moved from git_safety.py"
+  ],
+  "review-general": [
+   "1. Plan: no plan named, skipped",
+   "2. Correctness: five findings; read every changed hook with its callers and the changed scripts and docs, and ran old and new sandbox and commit checks side by side in a scratch clone",
+   "3. Security: nothing; no secret, unsafe deserialization or shell string built from input in the diff, git is called with argument lists"
+  ],
+  "review-quality": [
+   "1. Readability: nothing; read every name and comment the diff adds against style-code.md",
+   "2. Extensibility: nothing; no enum touched, new command names sit in one set each",
+   "3. Complexity: one finding",
+   "4. Duplication and fit: three findings",
+   "5. Tests: one finding; compared each added test with its neighbours, no twin found"
+  ],
+  "review-break-it": [
+   "1. Rank the surface: attacked the Bash-command parsing in git_safety.py, commit_msg.py, shell.py, test_writer_sandbox.py and wrong_tool.py by running 25 hook inputs through the origin/main and HEAD hooks in a scratch clone; read but did not run caps.py, copies.py, comment_shape.py, lint_harness.py, test_drift.py, record_scores.py, check_record.py; README, ADR and skill prose left out",
+   "2. Who controls what: three findings; Claude's Bash and Grep input crosses into the hooks; checked against the CLAUDE.md 50 ms budget, README 'never commit on the default branch' and the test-writer read rule; no .claude/steps folder in this repo",
+   "3. Attack: five findings; input (unexpanded shell variables, separate flag values, piped searches, negated globs, many files) and repeats (checkout then commit); access and time lenses do not apply, the hooks have no users or periods",
+   "4. Reproduce: each finding ran as a hook input under both versions, old = origin/main, new = HEAD; the installed git_safety.py hook refused my first two scratch scripts (the first did hold a real commit on a scratch main, the second only quoted test strings), so the final script made no commit and kept the cases as JSON data"
+  ],
+  "review-tests": [
+   "1. Drift pairs: nothing; the drift log has no pair for docs/neutral-wording; read both changed existing cases: 'wc -l < src/p.py' became 'cat < src/p.py' (wc now passes by design and is asserted as allow in the new passing list), and notes.md is now a tracked file with the same expected block",
+   "2. Tests that cannot fail: two findings; read every added test against its hook or script, by reading only, nothing was run",
+   "3. Missing property test: nothing; the repo has no .claude/rules/ and so no testing rules listing invariant kinds"
+  ]
+ },
+ "tokens": {
+  "review-rules": 65974,
+  "review-adr": 60772,
+  "review-general": 76413,
+  "review-quality": 75745,
+  "review-break-it": 71415,
+  "review-tests": 86280
+ },
+ "findings": [
+  {
+   "source": "agent",
+   "reviewer": "review-rules",
+   "section": "2. Instruction files",
+   "severity": "minor",
+   "file": "plugin/skills/learn/SKILL.md",
+   "line": 39,
+   "finding": "\"in this repo: an installed plugin is never edited\" restates the rule this diff also adds to the ai-setup skill (plugin/skills/ai-setup/SKILL.md:22-23, \"an installed copy is replaced at the next update, so never edit one\"). Keep it in ai-setup only and leave step 2 as \"The first row of the `ai-setup` skill's table that fits\".",
+   "evidence": "ADR-0002 point 3 and plugin/skills/ai-setup/SKILL.md \"One home per line, per the table\"; learn/SKILL.md:9-10 itself says where a line goes is the ai-setup table and \"this file never restates it\"",
+   "fix": "aaf36b7b",
+   "reason": "one line, added by this branch"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-adr",
+   "section": "1. Breaks a decision",
+   "severity": "major",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 24,
+   "finding": "Adding `echo` and `printf` to SILENT_COMMANDS lets the test-writer overwrite source, and read it through `$(<file)`; origin/main blocked both. Keep them silent only when no redirect or `$(<` names a source file.",
+   "evidence": "ADR-0001 point 4 (reads never the bodies, edits only the test folders). As agent_type sovalift:test-writer, Bash `echo \"x = 1\" > src/a.py`, `printf \"x\" >> src/a.py` and `echo \"$(<src/a.py)\"` each exit 0 on HEAD and exit 2 on origin/main",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-adr",
+   "section": "3. Makes an ADR false",
+   "severity": "minor",
+   "file": "docs/adr/0003-a-change-to-the-ai-setup-comes-with-its-measure.md",
+   "line": 24,
+   "finding": "The reason of an accepted Decision point is reworded in place, from `AI writes the tests and no human reads them` to `AI may write the tests with no human reading them`. Restore the text, or supersede the ADR if the reason has changed.",
+   "evidence": "ADR-0003 point 4; plugin/skills/adr/SKILL.md:22 `the old one changes only its status line`. The choice itself (mutation testing) is unchanged",
+   "skipped": "minor: the user asked for the wording; the decision is unchanged"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-adr",
+   "section": "3. Makes an ADR false",
+   "severity": "minor",
+   "file": "docs/standard.md",
+   "line": 118,
+   "finding": "The new sentence says `harness_check.py` reports every break in the file, which contradicts an ADR-0002 consequence that is left as is. Make the hook report only new breaks, or record the exception in an ADR.",
+   "evidence": "ADR-0002 Consequences (line 48): `Old breaks are cleanup, not a gate: a hook checks what an edit touches`. harness_check.py lints the whole file and exits 2, so a one-word edit to an ADR with an old bad status line is told to fix that line. The hook behaviour predates the diff; the sentence is new",
+   "skipped": "minor: the sentence is true of the hook; changing the hook is its own change"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-general",
+   "section": "2. Correctness",
+   "severity": "major",
+   "file": "plugin/hooks/git_safety.py",
+   "line": 100,
+   "finding": "check_commit no longer falls back to the project checkout when the folder does not resolve, so a commit to the default branch behind a `cd` with a variable or `$( )` now passes. Fall back to checkout_of(directory) for a folder that does not exist, except when the same command creates it (`git init`, `git worktree add`, `mktemp -d`); keep the no-fallback path for an existing detached worktree.",
+   "evidence": "On main, `cd $(git rev-parse --show-toplevel) && git commit -m x`, or `cd \"$CLAUDE_PROJECT_DIR\" && git commit -m x`: the folder becomes the literal `<cwd>/$(git rev-parse --show-toplevel)`, git finds no HEAD there, has_commits is empty. Calling check_commit directly with those resolved folders on the default branch: origin/main blocks both, this branch allows both. (Checked at function level, not with the full command through the hook.)",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-general",
+   "section": "2. Correctness",
+   "severity": "major",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 110,
+   "finding": "git_shows_source only takes paths after `--` or in `ref:path`, so a diff of the test-writer's own test file without `--` is judged as a diff of the whole repo and blocked. Also count plain arguments that exist on disk as named paths.",
+   "evidence": "As test-writer in a repo with Python source: `git diff tests/test_p.py`, `git diff tests/` and `git diff HEAD~1 tests/test_p.py` exit 2; origin/main exits 0 on all three. `git diff -- tests/test_p.py` passes.",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-general",
+   "section": "2. Correctness",
+   "severity": "minor",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 60,
+   "finding": "is_source now calls in_repo, which starts a git process for an absolute path, and can_show_source calls it once per listed Python file. Find the repo root once per call, or test the names from `git ls-files` without rebuilding absolute paths.",
+   "evidence": "Grep tool, content mode, absolute repo path, glob `*.md`, about 1500 .py files: 2.29 s against 0.09 s on origin/main; relative path `src` takes 0.08 s. CLAUDE.md, Rules for this repo: hooks stay under the 50 ms budget. test_speed.py's new case covers Bash only.",
+   "fix": "aaf36b7b",
+   "reason": "a regression this branch made"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-general",
+   "section": "2. Correctness",
+   "severity": "minor",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 122,
+   "finding": "`rg` or `ag` filtering piped output is taken for a search of the whole repo and blocked. Treat a search with no path that follows a pipe as reading stdin; commands_in drops the separator, so it has to pass that on.",
+   "evidence": "As test-writer, `pytest tests/test_p.py | rg FAILED` exits 2; origin/main exits 0. The new test covers only `ls src | grep x`, which passes because plain grep is not recursive.",
+   "fix": "aaf36b7b",
+   "reason": "a regression this branch made"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-general",
+   "section": "2. Correctness",
+   "severity": "minor",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 128,
+   "finding": "Letting `find` without -exec and `echo`/`printf` through opens two reads of source that were blocked before. Block a find that names source when it is piped to xargs, and do not treat echo/printf as silent when a word holds `$(`.",
+   "evidence": "As test-writer, `find src -name '*.py' | xargs cat` and `echo \"$(cat src/p.py)\"` exit 0; origin/main exits 2 on both. Both print function bodies, which plugin/agents/test-writer.md says the hook blocks as the usual ways round `signatures`.",
+   "fix": "aaf36b7b",
+   "reason": "a regression this branch made"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-quality",
+   "section": "3. Complexity",
+   "severity": "minor",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 113,
+   "finding": "prints_source holds separate rules for git, searches, silent commands, find and globs in one function, and its search branch repeats the NAMES_ONLY_SEARCH test that search_shows_source makes again. Move the git and the search rule whole into git_shows_source and search_shows_source, so prints_source only dispatches.",
+   "evidence": "plugin/rules/style-code.md, 'One job per function ... Past three branches, split the function'; the function has five top-level ifs, and the names-only test is at both the SEARCHES branch and the top of search_shows_source, so a reader has to work out whether the two differ",
+   "fix": "aaf36b7b",
+   "reason": "the hook was being rewritten in this round anyway"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-quality",
+   "section": "4. Duplication and fit",
+   "severity": "minor",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 39,
+   "finding": "in_repo and test_drift.py:74-77 each work out the repo-relative path before is_test, with the same reason written twice. Put one helper in pending.py beside folder_of and call it from both.",
+   "evidence": "plugin/rules/style.md, 'Before a new helper, grep for one doing the same; extend it'; the copies already differ: in_repo resolves symlinks, test_drift uses a plain removeprefix, so a fix to one misses the other",
+   "fix": "aaf36b7b",
+   "reason": "the hook was being rewritten in this round anyway"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-quality",
+   "section": "4. Duplication and fit",
+   "severity": "minor",
+   "file": "plugin/hooks/git_safety.py",
+   "line": 72,
+   "finding": "created_branch looks for the same flags twice: its loop matches every CREATES_BRANCH word, then flag_value searches CREATES_BRANCH again, needed only for `--create=x`. Try flag_value first and keep the loop for joined letters such as `-qb` only.",
+   "evidence": "`git switch -c x` and `git switch --create x` are both matched by `word in CREATES_BRANCH` and by flag_value; the reader has to work out that only the `=` form reaches the last line",
+   "fix": "aaf36b7b",
+   "reason": "the function was changed in this round anyway"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-quality",
+   "section": "4. Duplication and fit",
+   "severity": "minor",
+   "file": "plugin/hooks/commit_msg.py",
+   "line": 58,
+   "finding": "The loop that applies git's `-C` folders to the directory is a copy of git_safety.py:126-127. Fold it into a shell.py helper beside commands_by_folder that returns the final folder and the args.",
+   "evidence": "both files run `for folder in folders: directory = resolved(directory, folder)` right after git_call; the next hook that judges a git command by folder has to copy it a third time",
+   "fix": "aaf36b7b",
+   "reason": "the folder rule changed in this round, in one place now"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-quality",
+   "section": "5. Tests",
+   "severity": "minor",
+   "file": "plugin/hooks/test_drift.py",
+   "line": 77,
+   "finding": "The new is_test(test_file) guard, which stops a repo below a folder named `test` from having its source treated as tests, has no test. Add one to test_test_drift.py, like test_a_folder_above_the_repo_named_test_hides_no_source in the sandbox tests.",
+   "evidence": "test_test_drift.py is not in the diff and none of its tests places a repo below a `test/` folder, so removing the guard leaves the suite with no case that covers it",
+   "fix": "aaf36b7b",
+   "reason": "a fix with no test"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-tests",
+   "section": "2. Tests that cannot fail",
+   "severity": "major",
+   "file": "plugin/hooks/tests/test_scripts.py",
+   "line": 108,
+   "finding": "The no-origin test passes without the fix it covers, because '1 (100%)' also matches the 'Applied 1 (100%)' line. Assert the full 'Fixes kept on main after 7 days: 1 (100%)', as the squash test above does.",
+   "evidence": "Put record_scores.py back to MAIN = f\"origin/{default_branch('.')}\": with no origin, _squash_of returns None and the fix is 'pending', so the survival line says 'none judged yet', but the summary still prints 'Applied 1 (100%)' since is_applied only needs a fix hash. The assert holds.",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-tests",
+   "section": "2. Tests that cannot fail",
+   "severity": "minor",
+   "file": "plugin/hooks/tests/test_comment_shape.py",
+   "line": 78,
+   "finding": "The replace_all test warns even when only the first '# tag' is replaced, so it does not test replace_all. Put a code line after the first place, e.g. 'x = 1  # tag\\ny = 1\\n# one\\n# tag\\n'.",
+   "evidence": "Drop the replace_all branch in edited.py: the first replace gives 'x = 1  # a', '# b', '# one', '# tag', a run of three comment lines, overflow 1 against 0 before, so the outcome is still 'warn'. With the code line between, replacing only the first place leaves runs of 1 and 2 and gives 'allow'.",
+   "fix": "aaf36b7b",
+   "reason": "a test that proved nothing"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "2. Who controls what",
+   "severity": "major",
+   "file": "plugin/hooks/git_safety.py",
+   "line": 101,
+   "finding": "A commit on main passes when the folder is a shell expression: the unexpanded path does not exist, so has_commits is empty and the check is skipped. Fall back to the session's checkout when the folder contains `$`, a backtick or is `-`; commit_msg.py loses `-F <relative file>` messages the same way.",
+   "evidence": "On main, `cd \"$(git rev-parse --show-toplevel)\" && git commit -m \"fix: x\"`: old=BLOCK, new=pass. Same for `git -C \"$REPO\" commit` and `cd docs && cd - && git commit`. commit_msg.py with `cd \"$(git rev-parse --show-toplevel)\" && git commit -F msg.txt` (msg.txt = 'bad message'): old=BLOCK, new=pass",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "2. Who controls what",
+   "severity": "major",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 79,
+   "finding": "A Grep with an absolute path starts one `git rev-parse` per listed .py file, because is_source now calls in_repo on each. Resolve the searched folder once, then test the repo-relative names with is_test.",
+   "evidence": "Grep content mode as test-writer, absolute repo path, about 1500 .py files: old=0.04s, new=2.22s; with glob `*.md`, which is allowed, also 2.22s. The same search on relative `pkg` takes 0.04s. CLAUDE.md sets a 50 ms hook budget; the speed test covers only calls outside a hook's concern",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "3. Attack",
+   "severity": "major",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 97,
+   "finding": "Searches that print no source are blocked: `rg` reading a pipe is taken as a search of `.`, and a file filter given as a separate word (`-g '*.md'`, `--include '*.md'`) is ignored. Skip a search fed by a pipe with no folder named, and read the separate-word form of the glob flags.",
+   "evidence": "As test-writer: `pytest -q | rg FAILED` old=pass, new=BLOCK; `signatures plugin/hooks/shell.py | rg 'def f'` old=pass, new=BLOCK; `rg -g '*.md' hi` old=pass, new=BLOCK; `grep -rn hi --include '*.md' .` old=pass, new=BLOCK",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "3. Attack",
+   "severity": "major",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 109,
+   "finding": "The test-writer cannot diff its own tests without `--`: paths are read only after `--` or a colon, so a plain path falls back to `.` and counts as source. Also take existing plain-word paths as the named paths.",
+   "evidence": "As test-writer: `git diff plugin/hooks/tests/test_speed.py` old=pass, new=BLOCK; `git diff HEAD plugin/hooks/tests/` old=pass, new=BLOCK; `git diff -- plugin/hooks/tests/test_speed.py` new=pass",
+   "fix": "aaf36b7b"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "3. Attack",
+   "severity": "minor",
+   "file": "plugin/hooks/test_writer_sandbox.py",
+   "line": 24,
+   "finding": "Adding echo to the silent commands lets a command substitution print a source body. Do not treat a silent command as silent when a word contains `$(` or a backtick.",
+   "evidence": "As test-writer: `echo \"$(cat plugin/hooks/shell.py)\"` old=BLOCK, new=pass; plain `cat plugin/hooks/shell.py` is still blocked",
+   "fix": "aaf36b7b",
+   "reason": "a regression this branch made"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "3. Attack",
+   "severity": "minor",
+   "file": "plugin/hooks/git_safety.py",
+   "line": 95,
+   "finding": "Any single name that is not a tracked file now counts as a branch switch, so `git checkout HEAD`, which stays on main, hides the commit that follows. Treat `HEAD` as no move.",
+   "evidence": "On main, `git checkout HEAD; git commit -m \"fix: x\"`: old=BLOCK, new=pass",
+   "fix": "aaf36b7b",
+   "reason": "a regression this branch made"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "3. Attack",
+   "severity": "minor",
+   "file": "plugin/hooks/git_safety.py",
+   "line": 92,
+   "finding": "`git switch -` is resolved from the reflog before the command runs, ignoring a switch earlier in the same command, so a commit back on the feature branch is blocked as a commit on main. When the command already switched this checkout, resolve `-` to the branch it was on before that switch.",
+   "evidence": "On feat, created from main: `git switch main && git pull && git switch - && git commit -m \"fix: x\"` new=BLOCK; origin/main blocks it too, so the new `-` handling does not fix this case",
+   "fix": "aaf36b7b",
+   "reason": "a common command, falsely blocked"
+  },
+  {
+   "source": "agent",
+   "reviewer": "review-break-it",
+   "section": "3. Attack",
+   "severity": "minor",
+   "file": "plugin/hooks/wrong_tool.py",
+   "line": 24,
+   "finding": "A pattern that excludes CLAUDE.md from prettier is read as a target, so the safe command is blocked. Skip words that start with `!`.",
+   "evidence": "`npx prettier --write . '!**/CLAUDE.md'`: old=pass, new=BLOCK",
+   "fix": "aaf36b7b",
+   "reason": "a regression this branch made"
+  }
+ ],
+ "hooks": [
+  {
+   "hook": "git_safety.py",
+   "check": "commit-on-main",
+   "action": "deny",
+   "times": 3
+  }
+ ],
+ "learn": []
+}

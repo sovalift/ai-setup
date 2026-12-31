@@ -22,7 +22,7 @@ Any language works, with these limits:
 
 - Comment checks and the changed-assert warning cover Python, JavaScript,
   TypeScript and Vue.
-- The `test-writer` is kept from reading code by a hook in Python only.
+- A hook stops the `test-writer`'s usual ways of reading code, in Python only.
   Elsewhere it is told not to. It writes no tests inside source files, as
   Rust unit tests are.
 
@@ -34,6 +34,20 @@ Any language works, with these limits:
   `check-jsonschema` from PyPI the first time.
 - On macOS, the review needs bash 4 or newer and `sha1sum` (coreutils).
 - Windows is untested.
+
+## Before you install
+
+- **It acts in every repo you open.** An install for yourself is user-wide,
+  so the hooks and style rules apply in other people's repos too. To keep it
+  to one repo, add `--scope local` to the install command in a terminal:
+  `claude plugin install sovalift@sovalift --scope local`.
+- **To stop it,** run `/plugin disable sovalift@sovalift`. Single checks are
+  [turned off per repo](#turn-a-check-off).
+- **The hooks are reminders for Claude, not a security boundary.** A command
+  written another way can get past them, and a hook that crashes, as on
+  Python 3.8, lets the command through.
+- **They keep a log.** Each block or warning adds a line to
+  `.git/review-pending.jsonl` in that repo. Nothing is sent anywhere.
 
 ## Install
 
@@ -57,7 +71,7 @@ For everyone who works in a repo, commit this to `.claude/settings.json`:
 }
 ```
 
-Each person then runs the install command above once, or repeats the
+Each person then runs the two commands above once, or repeats the
 `enabledPlugins` entry in an untracked `.claude/settings.local.json`.
 
 Hooks run on your machine and there are no
@@ -73,11 +87,17 @@ All optional. A repo adds only what is its own:
 | `.claude/harness-files` | Git pathspecs of the instruction files, one per line. Turns on their linting. |
 | `.claude/caps.json` | Line cap per instruction file. [This repo's](.claude/caps.json) is an example. |
 | `.claude/rules/<area>.md` | Rules for one area of the code. |
-| `.claude/steps/<skill or agent>.md` | The repo's own steps for a plugin skill or agent, such as extra review checks. |
+| `.claude/steps/<skill or agent>.md` | The repo's own steps for a plugin skill or agent, such as extra review checks. In `review-rules.md`, number them `1. **Title.** what to check`. |
 | `docs/adr/` | The repo's decisions, which the review checks a diff against. |
 
+Listing `docs` or `docs/adr` in `harness-files` holds every ADR to this
+plugin's shape: a `NNNN-title.md` name, the status `Accepted` or `Superseded
+by`, and the sections Status, Context, Decision, Alternatives considered and
+Consequences. Leave the folder out if yours look different.
+
 Review records land in `.claude/reviews/`; commit them. The hook that guards
-`gh pr create` looks for a tracked record.
+`gh pr create` looks for a tracked record, so a repo that ignores `.claude/` has to un-ignore
+`.claude/reviews/`.
 
 ### Turn a check off
 
@@ -91,10 +111,10 @@ module-docstring
 
 | Check | What it stops |
 | --- | --- |
-| `add-all` | `git add -A`, `--all`, `.` |
+| `add-all` | `git add -A`, `--all`, `.`, `*` |
 | `commit-on-main` | A commit on the default branch |
 | `pr-without-review` | `gh pr create` without a review record |
-| `message-shape` | A commit message that is not `type(scope): what`, such as `PROJ-12: add retry` |
+| `message-shape` | A commit message that is not `type(scope): what`, such as `PROJ-12: add retry`; a subject past 72 characters or ending in a period; a body past 8 lines |
 | `module-docstring` | A new docstring at the top of a Python file |
 | `docstring-sections` | `Args:`, `Returns:` and the like in a Python docstring |
 | `long-comment` | Warns on a comment past two lines |

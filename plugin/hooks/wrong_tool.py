@@ -4,22 +4,32 @@
 import json
 import re
 import sys
+from pathlib import PurePosixPath
 
 from pending import block
+from shell import commands_in, without_heredocs
 
 HOOK = "wrong_tool.py"
-# instruction files are hand-wrapped; prettier's defaults rewrite their examples and tables
-# only a run that writes; prettier in command position, through any runner or path; named in a heredoc's text it is no command
-PRETTIER_ON_INSTRUCTIONS = re.compile(
-    r"(?:^|[;&|(])\s*(?:(?:npx|bunx|yarn|pnpm(?:\s+exec)?)\s+)?(?:\S*/)?prettier(?:@\S*)?\s(?=[^;&|\n]*\s?(?:-w|--write)\b)"
-    r"[^;&|\n]*(?:\.claude/|docs/(?:adr|architecture)/)",
-    re.M,
-)
+RUNNERS = {"npx", "bunx", "yarn", "pnpm", "exec", "dlx"}
+INSTRUCTIONS = re.compile(r"(?:^|/)(?:\.claude/|docs/(?:adr|architecture)/|(?:CLAUDE|AGENTS)\.md$)")
+
+
+def rewrites_instructions(words: list[str]) -> bool:
+    while words and (words[0] in RUNNERS or words[0].startswith("-")):
+        words = words[1:]
+    # `prettier`, `prettier@3` or a path to it
+    is_prettier = bool(words) and PurePosixPath(words[0]).name.split("@")[0] == "prettier"
+    # a run that only checks changes nothing
+    writes = "-w" in words or "--write" in words
+    return is_prettier and writes and any(INSTRUCTIONS.search(word) for word in words[1:] if not word.startswith("!"))
 
 
 def main() -> None:
     command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
-    if PRETTIER_ON_INSTRUCTIONS.search(command):
+    if "prettier" not in command:
+        return
+    # instruction files are hand-wrapped; prettier's defaults rewrite their examples and tables
+    if any(rewrites_instructions(words) for words in commands_in(without_heredocs(command)[0])):
         block(HOOK, "prettier-on-instructions", "never run prettier on instruction files; they are hand-wrapped")
 
 
